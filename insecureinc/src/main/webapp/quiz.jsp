@@ -5,6 +5,27 @@
 <%@ page import="insecure.inc.Constants" %>
 <%!
 
+// Simple, central HTML-encoding helper to ensure untrusted data is escaped
+// before being written into HTML contexts. This avoids common XSS issues
+// when scriptlets or helper methods render dynamic content.
+String escapeHtml(String s){
+	if(s==null) return "";
+	StringBuilder sb = new StringBuilder();
+	for(int i=0;i<s.length();i++){
+		char c = s.charAt(i);
+		switch(c){
+			case '&': sb.append("&amp;"); break;
+			case '<': sb.append("&lt;"); break;
+			case '>': sb.append("&gt;"); break;
+			case '"': sb.append("&quot;"); break;
+			case '\'': sb.append("&#x27;"); break;
+			case '/': sb.append("&#x2F;"); break;
+			default: sb.append(c);
+		}
+	}
+	return sb.toString();
+}
+
 String isCorrect(HashMap solutions,HashMap answers,String qId){
 	String solution = (String)solutions.get(qId);
 	String answer = (String)answers.get(qId);
@@ -23,13 +44,21 @@ String getSuccessMessage(HashMap solutions,HashMap answers,String qId){
 	return "";
 }
 
+// Build a radio option. Any incoming values that could be influenced by
+// external input are passed through escapeHtml() before being embedded
+// into the generated markup.
 String getOption(HashMap answers,String qId,String choiceId,String text){
 	String answer = (String)answers.get(qId);
 	String checked = "";
 	if(answer!=null && answer.equals(choiceId)) checked="checked";
 	String format = "<div class='radio'><label>"+
 	"<input type='radio' name='%s' value='%s' %s>%s</label></div>";
-	String markup = String.format(format, qId, choiceId, checked, text);
+	// Encode values to prevent injection into attributes or HTML body
+	String safeQId = escapeHtml(qId);
+	String safeChoiceId = escapeHtml(choiceId);
+	String safeChecked = escapeHtml(checked);
+	String safeText = escapeHtml(text);
+	String markup = String.format(format, safeQId, safeChoiceId, safeChecked, safeText);
 	
 	return markup;
 }
@@ -78,6 +107,7 @@ while (it.hasNext()) {
     	answers.put(qId, answer);
     	if(answer.equals(pair.getValue())) score++;
     }
+}
 }
 String scoreMessage = "";
 if(score>0){
