@@ -1678,9 +1678,25 @@ if (typeof jQuery === 'undefined') {
   }
 
   Tooltip.prototype.getUID = function (prefix) {
-    do prefix += ~~(Math.random() * 1000000)
-    while (document.getElementById(prefix))
-    return prefix
+    // Use a cryptographically-strong random source when available to
+    // reduce predictability of generated IDs. Fall back to Math.random
+    // for older browsers.
+    prefix = prefix || this.type || 'tooltip'
+
+    function secureRandom6() {
+      if (window.crypto && window.crypto.getRandomValues) {
+        var arr = new Uint32Array(1)
+        window.crypto.getRandomValues(arr)
+        return arr[0] % 1000000
+      }
+      return ~~(Math.random() * 1000000)
+    }
+
+    var id
+    do {
+      id = prefix + secureRandom6()
+    } while (document.getElementById(id))
+    return id
   }
 
   Tooltip.prototype.tip = function () {
